@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LabKit — Smart Laboratory Equipment Management System</title>
+  <!-- Tailwind CSS & Lucide Icons CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: '#0F172A',
+            electric: '#2563EB',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+
+    @keyframes slideIn {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: slideIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- App Shell -->
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-3">
+            <!-- Custom LabKit Logo: Flask + Tech Circuit -->
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm shadow-blue-600/20">
+              <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 3h6"/>
+                <path d="M10 3v4.5L5.2 16.4A2 2 0 0 0 6.9 19.5h10.2a2 2 0 0 0 1.7-3.1L14 7.5V3"/>
+                <circle cx="12" cy="14" r="1.5" fill="currentColor"/>
+                <path d="M8.5 14h2M13.5 14h2"/>
+              </svg>
+            </div>
+            <div>
+              <span class="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">LabKit</span>
+              <p class="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-none">Smart Labs. Smarter Borrowing.</p>
+            </div>
+          </div>
+          <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="p-3.5 space-y-1">
+          <p class="px-3 pt-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Navigation</p>
+          <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Dashboard</span>
+          </button>
+          <button onclick="navigate('equipment')" data-nav="equipment" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+            <span>Equipment</span>
+          </button>
+          <button onclick="navigate('requests')" data-nav="requests" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+            <span>My Requests</span>
+            <span id="nav-my-req-badge" class="ml-auto text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">0</span>
+          </button>
+          <button onclick="navigate('labdesk')" data-nav="labdesk" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Lab Desk</span>
+            <span id="nav-pending-badge" class="ml-auto text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Bottom Quick Action / Demo Reset -->
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="p-3 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-slate-800/80 dark:to-slate-800 border border-blue-100 dark:border-slate-700">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold text-blue-900 dark:text-blue-300">Evaluation Mode</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          </div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">All requests, stock & fines persist in browser storage.</p>
+          <button onclick="resetDemoData()" class="mt-2.5 w-full py-1.5 px-2.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Default Data
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-8 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h1 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">Dashboard</h1>
+            <p id="page-subtitle" class="hidden sm:block text-xs text-slate-500 dark:text-slate-400">Real-time laboratory inventory & borrowing analytics</p>
+          </div>
+        </div>
+
+        <!-- Right Controls: Today's Date Evaluator, Notifications, Dark Mode, Profile -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Today's Evaluation Date Setting -->
+          <div class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700" title="Evaluation Today's Date (Recalculates Overdue & Fines)">
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0"></i>
+            <span class="hidden md:inline text-xs font-medium text-slate-600 dark:text-slate-300">Today's Date:</span>
+            <input type="date" id="eval-date-input" onchange="updateEvaluationDate(this.value)" class="bg-transparent text-xs font-semibold text-slate-900 dark:text-white focus:outline-none cursor-pointer" />
+          </div>
+
+          <!-- Notifications Dropdown Trigger -->
+          <div class="relative">
+            <button onclick="toggleNotifications()" class="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              <span id="notif-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
+            </button>
+            <!-- Notifications Popover -->
+            <div id="notif-dropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 z-50 overflow-hidden">
+              <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <span class="text-sm font-bold">Smart Notifications</span>
+                <button onclick="clearNotifications()" class="text-xs text-blue-600 hover:underline">Mark all read</button>
+              </div>
+              <div id="notif-list" class="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+            </div>
+          </div>
+
+          <!-- Dark Mode Toggle -->
+          <button onclick="toggleDarkMode()" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition" title="Toggle Dark Mode">
+            <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Profile Badge -->
+          <div class="hidden sm:flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-800">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-violet-600 text-white font-bold text-xs flex items-center justify-center">
+              LK
+            </div>
+            <div class="leading-tight">
+              <p class="text-xs font-semibold text-slate-900 dark:text-white">ECE & IoT Lab</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Student & Staff</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Container -->
+      <main id="app-content" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+        <!-- Rendered dynamically by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS -->
+  <!-- ===================================================================== -->
+
+  <!-- Borrow Request Modal -->
+  <div id="borrow-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-lg w-full overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-800/40">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center">
+            <i data-lucide="package-plus" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Submit Borrow Request</h3>
+            <p class="text-xs text-slate-500">Max 2 units per request • Max 7 days duration</p>
+          </div>
+        </div>
+        <button onclick="closeBorrowModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="borrow-form" onsubmit="handleBorrowSubmit(event)" class="p-6 space-y-4">
+        <div id="borrow-error-box" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-start gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <span id="borrow-error-text"></span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Student Full Name *</label>
+            <input type="text" id="req-student-name" required placeholder="e.g., Aarav Sharma" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Roll Number *</label>
+            <input type="text" id="req-roll-number" required placeholder="e.g., 23BCE1042" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 uppercase focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Equipment *</label>
+            <select id="req-equipment-id" onchange="updateBorrowModalStockHint()" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Quantity (1–2) *</label>
+            <input type="number" id="req-quantity" min="1" max="2" value="1" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div id="borrow-stock-hint" class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-slate-700/80"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Borrow Date *</label>
+            <input type="date" id="req-borrow-date" onchange="syncReturnDateBounds()" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Return Date (Max 7 days) *</label>
+            <input type="date" id="req-return-date" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeBorrowModal()" class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" id="borrow-submit-btn" class="px-5 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20 transition">Submit Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Staff Add/Edit Equipment Modal -->
+  <div id="equipment-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-lg w-full overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-800/40">
+        <h3 id="eq-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Add Equipment</h3>
+        <button onclick="closeEquipmentModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleEquipmentSave(event)" class="p-6 space-y-4">
+        <input type="hidden" id="eq-edit-id" />
+        <div id="eq-error-box" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Equipment Name *</label>
+            <input type="text" id="eq-name" required placeholder="e.g., Oscilloscope Probe" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Category *</label>
+            <select id="eq-category" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              <option value="Microcontrollers">Microcontrollers</option>
+              <option value="Sensors">Sensors</option>
+              <option value="Actuators & Motors">Actuators & Motors</option>
+              <option value="Testing & Tools">Testing & Tools</option>
+              <option value="Prototyping">Prototyping</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Description *</label>
+          <textarea id="eq-desc" rows="2" required placeholder="Brief technical specifications..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Total Units *</label>
+            <input type="number" id="eq-total" min="1" max="500" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Available Units *</label>
+            <input type="number" id="eq-available" min="0" max="500" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2.5 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeEquipmentModal()" class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white">Save Equipment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Request Details Modal -->
+  <div id="details-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-bold">Request Details</h3>
+        <button onclick="closeDetailsModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="details-modal-body" class="p-6 space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC & PERSISTENT DATA ENGINE -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'labkit_v1_state';
+    const FINE_PER_DAY = 10; // Rs. 10 per late day
+
+    // Helper: Get local YYYY-MM-DD
+    function getLocalTodayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDays(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      dt.setUTCDate(dt.getUTCDate() + days);
+      return dt.toISOString().slice(0, 10);
+    }
+
+    // Timezone-safe date-only difference in days (dateB - dateA)
+    function diffDays(dateAStr, dateBStr) {
+      const [y1, m1, d1] = dateAStr.split('-').map(Number);
+      const [y2, m2, d2] = dateBStr.split('-').map(Number);
+      const utc1 = Date.UTC(y1, m1 - 1, d1);
+      const utc2 = Date.UTC(y2, m2 - 1, d2);
+      return Math.floor((utc2 - utc1) / (1000 * 60 * 60 * 24));
+    }
+
+    // Default 12 Equipment Items
+    function getDefaultEquipment() {
+      return [
+        { equipmentId: 'EQ-001', name: 'Arduino Uno', category: 'Microcontrollers', description: 'ATmega328P microcontroller board with 14 digital I/O pins and USB interface.', totalUnits: 15, availableUnits: 12, icon: 'cpu' },
+        { equipmentId: 'EQ-002', name: 'Raspberry Pi 4', category: 'Microcontrollers', description: '4GB RAM Quad-core Cortex-A72 single-board computer with dual micro-HDMI.', totalUnits: 8, availableUnits: 5, icon: 'server' },
+        { equipmentId: 'EQ-003', name: 'Digital Multimeter', category: 'Testing & Tools', description: 'Auto-ranging True-RMS multimeter for voltage, current, and continuity.', totalUnits: 10, availableUnits: 8, icon: 'gauge' },
+        { equipmentId: 'EQ-004', name: 'Breadboard', category: 'Prototyping', description: '830 tie-point solderless prototyping breadboard with power rails.', totalUnits: 25, availableUnits: 20, icon: 'grid' },
+        { equipmentId: 'EQ-005', name: 'Ultrasonic Sensor', category: 'Sensors', description: 'HC-SR04 non-contact distance measuring module (2cm to 400cm).', totalUnits: 18, availableUnits: 14, icon: 'radar' },
+        { equipmentId: 'EQ-006', name: 'IR Sensor', category: 'Sensors', description: 'Infrared obstacle avoidance proximity sensor module with adjustable range.', totalUnits: 20, availableUnits: 17, icon: 'radio' },
+        { equipmentId: 'EQ-007', name: 'Temperature Sensor', category: 'Sensors', description: 'DHT22 high-precision digital temperature and relative humidity sensor.', totalUnits: 14, availableUnits: 2, icon: 'thermometer' },
+        { equipmentId: 'EQ-008', name: 'DC Motor', category: 'Actuators & Motors', description: '12V 300RPM high-torque geared DC motor for robotics chassis builds.', totalUnits: 12, availableUnits: 9, icon: 'cog' },
+        { equipmentId: 'EQ-009', name: 'Servo Motor', category: 'Actuators & Motors', description: 'SG90 9g micro servo motor with 180-degree rotation and horns.', totalUnits: 16, availableUnits: 11, icon: 'rotate-cw' },
+        { equipmentId: 'EQ-010', name: 'Jumper Wires', category: 'Prototyping', description: 'Set of 40-pin Male-to-Male, Male-to-Female, and Female-to-Female wires.', totalUnits: 30, availableUnits: 24, icon: 'cable' },
+        { equipmentId: 'EQ-011', name: 'Soldering Iron', category: 'Testing & Tools', description: '60W adjustable temperature soldering station with stand and tip cleaner.', totalUnits: 6, availableUnits: 0, icon: 'flame' },
+        { equipmentId: 'EQ-012', name: 'NodeMCU ESP8266', category: 'Microcontrollers', description: 'Wi-Fi enabled IoT development board based on ESP-12E module.', totalUnits: 14, availableUnits: 10, icon: 'wifi' }
+      ];
+    }
+
+    function getDefaultState() {
+      const today = getLocalTodayString();
+      return {
+        evaluationDate: today,
+        darkMode: false,
+        equipment: getDefaultEquipment(),
+        requests: [
+          {
+            requestId: 'REQ-1001',
+            studentName: 'Rohan Kulkarni',
+            rollNumber: '23ECE1014',
+            equipmentId: 'EQ-001',
+            quantity: 2,
+            borrowDate: addDays(today, -5),
+            returnDate: addDays(today, -2),
+            status: 'Approved', // Automatically evaluates to Overdue (2 days * Rs. 10 = Rs. 20)
+            fineAmount: 0,
+            returnedAt: null,
+            createdAt: addDays(today, -5) + 'T09:30:00Z'
+          },
+          {
+            requestId: 'REQ-1002',
+            studentName: 'Ananya Deshmukh',
+            rollNumber: '23CSE1088',
+            equipmentId: 'EQ-002',
+            quantity: 1,
+            borrowDate: today,
+            returnDate: addDays(today, 4),
+            status: 'Pending',
+            fineAmount: 0,
+            returnedAt: null,
+            createdAt: today + 'T10:15:00Z'
+          },
+          {
+            requestId: 'REQ-1003',
+            studentName: 'Siddharth Nair',
+            rollNumber: '22EEE1045',
+            equipmentId: 'EQ-012',
+            quantity: 1,
+            borrowDate: addDays(today, -1),
+            returnDate: addDays(today, 3),
+            status: 'Approved',
+            fineAmount: 0,
+            returnedAt: null,
+            createdAt: addDays(today, -1) + 'T14:20:00Z'
+          },
+          {
+            requestId: 'REQ-1004',
+            studentName: 'Priya Joshi',
+            rollNumber: '23ECE1092',
+            equipmentId: 'EQ-003',
+            quantity: 1,
+            borrowDate: addDays(today, -8),
+            returnDate: addDays(today, -4),
+            status: 'Returned',
+            fineAmount: 10,
+            returnedAt: addDays(today, -3),
+            createdAt: addDays(today, -8) + 'T11:00:00Z'
+          }
+        ],
+        activityLog: [
+          { id: 1, type: 'approved', requestId: 'REQ-1001', description: 'Approved 2x Arduino Uno for Rohan Kulkarni (23ECE1014)', timestamp: addDays(today, -5) + ' 09:45' },
+          { id: 2, type: 'returned', requestId: 'REQ-1004', description: 'Returned 1x Digital Multimeter by Priya Joshi (Fine: Rs. 10)', timestamp: addDays(today, -3) + ' 16:10' },
+          { id: 3, type: 'approved', requestId: 'REQ-1003', description: 'Approved 1x NodeMCU ESP8266 for Siddharth Nair (22EEE1045)', timestamp: addDays(today, -1) + ' 14:30' },
+          { id: 4, type: 'submitted', requestId: 'REQ-1002', description: 'Submitted request for 1x Raspberry Pi 4 by Ananya Deshmukh', timestamp: today + ' 10:15' }
+        ],
+        notifications: [
+          { id: 101, title: 'Overdue Alert', message: 'REQ-1001 (Arduino Uno) is overdue. Check Lab Desk.', unread: true, time: 'Just now' },
+          { id: 102, title: 'New Pending Request', message: 'Ananya Deshmukh requested 1x Raspberry Pi 4.', unread: true, time: 'Today' }
+        ]
+      };
+    }
+
+    // Load or Initialize State
+    let appState = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error('Failed to read localStorage:', e);
+      }
+      const initial = getDefaultState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      return initial;
+    })();
+
+    let currentRoute = 'dashboard';
+    let eqFilters = { search: '', category: 'ALL', availableOnly: false, sortBy: 'name' };
+    let reqFilters = { search: '', status: 'ALL', equipment: 'ALL', sort: 'newest' };
+    let labDeskTab = 'Pending';
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      updateBadges();
+    }
+
+    // =========================================================================
+    // OVERDUE & FINE CALCULATION ENGINE (DATE-ONLY SAFE)
+    // =========================================================================
+    function getComputedRequest(req) {
+      const today = appState.evaluationDate;
+      // Returned requests preserve their frozen fineAmount
+      if (req.status === 'Returned') {
+        return {
+          ...req,
+          effectiveStatus: 'Returned',
+          lateDays: Math.floor((req.fineAmount || 0) / FINE_PER_DAY),
+          computedFine: req.fineAmount || 0
+        };
+      }
+
+      // Pending, Rejected, Cancelled never accrue fines
+      if (req.status !== 'Approved' && req.status !== 'Overdue') {
+        return {
+          ...req,
+          effectiveStatus: req.status,
+          lateDays: 0,
+          computedFine: 0
+        };
+      }
+
+      // Approved requests: check if evaluationDate > returnDate
+      const lateDays = diffDays(req.returnDate, today);
+      if (lateDays > 0) {
+        return {
+          ...req,
+          effectiveStatus: 'Overdue',
+          lateDays,
+          computedFine: lateDays * FINE_PER_DAY
+        };
+      }
+
+      return {
+        ...req,
+        effectiveStatus: 'Approved',
+        lateDays: 0,
+        computedFine: 0
+      };
+    }
+
+    function getAllComputedRequests() {
+      return appState.requests.map(getComputedRequest);
+    }
+
+    function logActivity(type, requestId, description) {
+      appState.activityLog.unshift({
+        id: Date.now() + Math.random(),
+        type,
+        requestId,
+        description,
+        timestamp: `${appState.evaluationDate} ${new Date().toTimeString().slice(0, 5)}`
+      });
+      if (appState.activityLog.length > 30) appState.activityLog.pop();
+    }
+
+    function pushNotification(title, message) {
+      appState.notifications.unshift({
+        id: Date.now() + Math.random(),
+        title,
+        message,
+        unread: true,
+        time: appState.evaluationDate
+      });
+      if (appState.notifications.length > 20) appState.notifications.pop();
+      renderNotifications();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        info: 'bg-blue-600 text-white border-blue-500'
+      };
+      const icon = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-octagon' : 'info';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold animate-fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 3400);
+    }
+
+    // =========================================================================
+    // NAVIGATION & GLOBAL CONTROLS
+    // =========================================================================
+    function navigate(route) {
+      currentRoute = route;
+      toggleMobileSidebar(false);
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === route;
+        btn.className = active
+          ? 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm shadow-blue-600/20 transition-all'
+          : 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all';
+      });
+
+      const titles = {
+        dashboard: ['Dashboard', 'Real-time laboratory inventory & borrowing analytics'],
+        equipment: ['Equipment Catalog', 'Browse hardware inventory, check stock levels, or manage items'],
+        requests: ['My Requests', 'Track your borrowing submissions, statuses, and fines'],
+        labdesk: ['Lab Desk (Staff View)', 'Approve requests, record equipment returns, and monitor overdue fines']
+      };
+      document.getElementById('page-title').textContent = titles[route][0];
+      document.getElementById('page-subtitle').textContent = titles[route][1];
+
+      renderCurrentPage();
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function updateEvaluationDate(newDate) {
+      if (!newDate) return;
+      appState.evaluationDate = newDate;
+      saveState();
+      renderCurrentPage();
+      showToast(`Evaluation Today's Date set to ${newDate}. Overdue & fines recalculated.`, 'info');
+    }
+
+    function toggleDarkMode() {
+      appState.darkMode = !appState.darkMode;
+      applyTheme();
+      saveState();
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const icon = document.getElementById('theme-icon');
+      if (appState.darkMode) {
+        html.classList.add('dark');
+        icon.setAttribute('data-lucide', 'sun');
+      } else {
+        html.classList.remove('dark');
+        icon.setAttribute('data-lucide', 'moon');
+      }
+      lucide.createIcons();
+    }
+
+    function toggleNotifications() {
+      const dd = document.getElementById('notif-dropdown');
+      dd.classList.toggle('hidden');
+      renderNotifications();
+    }
+
+    function clearNotifications() {
+      appState.notifications.forEach(n => n.unread = false);
+      saveState();
+      renderNotifications();
+    }
+
+    function renderNotifications() {
+      const list = document.getElementById('notif-list');
+      const dot = document.getElementById('notif-dot');
+      const hasUnread = appState.notifications.some(n => n.unread);
+      dot.classList.toggle('hidden', !hasUnread);
+
+      if (!appState.notifications.length) {
+        list.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No notifications yet.</div>`;
+        return;
+      }
+
+      list.innerHTML = appState.notifications.map(n => `
+        <div class="p-3.5 ${n.unread ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-900 dark:text-white">${n.title}</span>
+            <span class="text-[10px] text-slate-400">${n.time}</span>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">${n.message}</p>
+        </div>
+      `).join('');
+    }
+
+    function updateBadges() {
+      const computed = getAllComputedRequests();
+      const pendingCount = computed.filter(r => r.effectiveStatus === 'Pending').length;
+      document.getElementById('nav-my-req-badge').textContent = computed.length;
+      document.getElementById('nav-pending-badge').textContent = pendingCount;
+    }
+
+    function resetDemoData() {
+      if (!confirm('Reset all equipment, requests, and evaluation date back to defaults?')) return;
+      const keepDark = appState.darkMode;
+      appState = getDefaultState();
+      appState.darkMode = keepDark;
+      document.getElementById('eval-date-input').value = appState.evaluationDate;
+      saveState();
+      renderNotifications();
+      renderCurrentPage();
+      showToast('Demo database reset to default 12 items and sample requests.', 'info');
+    }
+
+    // =========================================================================
+    // PAGE RENDERERS
+    // =========================================================================
+    function renderCurrentPage() {
+      if (currentRoute === 'dashboard') renderDashboard();
+      else if (currentRoute === 'equipment') renderEquipmentPage();
+      else if (currentRoute === 'requests') renderMyRequestsPage();
+      else if (currentRoute === 'labdesk') renderLabDeskPage();
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. DASHBOARD PAGE
+    // -------------------------------------------------------------------------
+    function renderDashboard() {
+      const eq = appState.equipment;
+      const reqs = getAllComputedRequests();
+
+      const totalUnits = eq.reduce((acc, item) => acc + item.totalUnits, 0);
+      const availableUnits = eq.reduce((acc, item) => acc + item.availableUnits, 0);
+      const issuedItems = reqs
+        .filter(r => r.effectiveStatus === 'Approved' || r.effectiveStatus === 'Overdue')
+        .reduce((acc, r) => acc + r.quantity, 0);
+      const pendingCount = reqs.filter(r => r.effectiveStatus === 'Pending').length;
+      const overdueCount = reqs.filter(r => r.effectiveStatus === 'Overdue').length;
+      const totalTypes = eq.length;
+
+      // Status distribution counts
+      const statusCounts = {
+        Pending: pendingCount,
+        Approved: reqs.filter(r => r.effectiveStatus === 'Approved').length,
+        Overdue: overdueCount,
+        Returned: reqs.filter(r => r.effectiveStatus === 'Returned').length,
+        Rejected: reqs.filter(r => r.effectiveStatus === 'Rejected').length,
+        Cancelled: reqs.filter(r => r.effectiveStatus === 'Cancelled').length
+      };
+      const totalReqs = Math.max(reqs.length, 1);
+
+      // Most Borrowed Equipment ranking
+      const borrowCounts = {};
+      reqs.forEach(r => {
+        if (r.effectiveStatus !== 'Rejected' && r.effectiveStatus !== 'Cancelled') {
+          borrowCounts[r.equipmentId] = (borrowCounts[r.equipmentId] || 0) + r.quantity;
+        }
+      });
+      const topBorrowed = Object.entries(borrowCounts)
+        .map(([id, qty]) => {
+          const item = eq.find(e => e.equipmentId === id);
+          return { name: item ? item.name : id, qty };
+        })
+        .sort((a, b) => b.qty - a.qty)
+        .slice(0, 5);
+      const maxBorrowedQty = Math.max(...topBorrowed.map(t => t.qty), 1);
+
+      // Category availability breakdown
+      const categories = [...new Set(eq.map(e => e.category))];
+      const catStats = categories.map(cat => {
+        const items = eq.filter(e => e.category === cat);
+        const tot = items.reduce((s, i) => s + i.totalUnits, 0);
+        const avail = items.reduce((s, i) => s + i.availableUnits, 0);
+        return { cat, tot, avail, pct: tot ? Math.round((avail / tot) * 100) : 0 };
+      });
+
+      const content = document.getElementById('app-content');
+      content.innerHTML = `
+        <!-- Quick Actions Banner -->
+        <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 rounded-2xl p-5 sm:p-6 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 text-blue-200 text-xs font-medium mb-2">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Evaluation Date: ${appState.evaluationDate}
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Welcome to LabKit Operations</h2>
+            <p class="text-xs sm:text-sm text-blue-200/80 mt-1">Manage laboratory hardware loans, monitor overdue items, and inspect stock utilization.</p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button onclick="openBorrowModal()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Request Equipment
+            </button>
+            <button onclick="navigate('equipment')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4"></i> Browse Catalog
+            </button>
+            <button onclick="navigate('labdesk')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-4 h-4"></i> Open Lab Desk
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Mandatory KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          ${renderStatCard('Total Equipment Units', totalUnits, 'layers', 'blue')}
+          ${renderStatCard('Available Units', availableUnits, 'check-circle', 'emerald')}
+          ${renderStatCard('Currently Issued', issuedItems, 'arrow-up-right', 'indigo')}
+          ${renderStatCard('Pending Requests', pendingCount, 'clock', 'amber')}
+          ${renderStatCard('Overdue Requests', overdueCount, 'alert-triangle', 'rose')}
+          ${renderStatCard('Equipment Types', totalTypes, 'cpu', 'violet')}
+        </div>
+
+        <!-- Visual Analytics Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+          <!-- Equipment Availability by Category -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Equipment Availability</h3>
+                <p class="text-xs text-slate-500">Available vs Total units by category</p>
+              </div>
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-600"></i>
+            </div>
+            <div class="space-y-3.5">
+              ${catStats.map(c => `
+                <div>
+                  <div class="flex justify-between text-xs font-medium mb-1">
+                    <span class="text-slate-700 dark:text-slate-300">${c.cat}</span>
+                    <span class="font-semibold text-slate-900 dark:text-white">${c.avail}/${c.tot} (${c.pct}%)</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full transition-all duration-300" style="width: ${c.pct}%"></div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Request Status Distribution -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Request Status Distribution</h3>
+                <p class="text-xs text-slate-500">Live breakdown of all ${reqs.length} requests</p>
+              </div>
+              <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-600"></i>
+            </div>
+            <div class="space-y-3">
+              ${[
+                { label: 'Pending', count: statusCounts.Pending, color: 'bg-amber-500' },
+                { label: 'Approved (Active)', count: statusCounts.Approved, color: 'bg-blue-600' },
+                { label: 'Overdue', count: statusCounts.Overdue, color: 'bg-rose-600' },
+                { label: 'Returned', count: statusCounts.Returned, color: 'bg-emerald-500' },
+                { label: 'Rejected / Cancelled', count: statusCounts.Rejected + statusCounts.Cancelled, color: 'bg-slate-400' }
+              ].map(s => {
+                const pct = Math.round((s.count / totalReqs) * 100);
+                return `
+                  <div class="flex items-center gap-3">
+                    <span class="w-2.5 h-2.5 rounded-full ${s.color} shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="font-medium text-slate-700 dark:text-slate-300 truncate">${s.label}</span>
+                        <span class="font-bold text-slate-900 dark:text-white">${s.count} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+                      </div>
+                      <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div class="h-full ${s.color} rounded-full" style="width: ${pct}%"></div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Most Borrowed Equipment -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Most Borrowed Equipment</h3>
+                <p class="text-xs text-slate-500">Top requested hardware units</p>
+              </div>
+              <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
+            </div>
+            ${topBorrowed.length ? `
+              <div class="space-y-3.5">
+                ${topBorrowed.map((item, idx) => `
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="font-semibold text-slate-800 dark:text-slate-200">#${idx + 1} ${item.name}</span>
+                      <span class="font-bold text-blue-600 dark:text-blue-400">${item.qty} unit(s)</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full" style="width: ${Math.round((item.qty / maxBorrowedQty) * 100)}%"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<p class="text-xs text-slate-400 py-8 text-center">No borrowing history recorded yet.</p>`}
+          </div>
+        </div>
+
+        <!-- Bottom Row: Recent Borrowing Activity & Audit Timeline -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Recent Borrowing Activity Table -->
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Recent Borrowing Activity</h3>
+                <p class="text-xs text-slate-500">Latest student requests and live fine status</p>
+              </div>
+              <button onclick="navigate('requests')" class="text-xs font-semibold text-blue-600 hover:underline">View All →</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase text-slate-400">
+                    <th class="py-2.5 pr-3">ID</th>
+                    <th class="py-2.5 px-3">Student</th>
+                    <th class="py-2.5 px-3">Equipment</th>
+                    <th class="py-2.5 px-3">Return By</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 pl-3 text-right">Fine</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  ${reqs.slice(0, 5).map(r => {
+                    const item = eq.find(e => e.equipmentId === r.equipmentId);
+                    return `
+                      <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="py-3 pr-3 font-mono-code font-semibold text-slate-700 dark:text-slate-300">${r.requestId}</td>
+                        <td class="py-3 px-3">
+                          <div class="font-semibold text-slate-900 dark:text-white">${r.studentName}</div>
+                          <div class="text-[11px] text-slate-400">${r.rollNumber}</div>
+                        </td>
+                        <td class="py-3 px-3 font-medium">${item ? item.name : r.equipmentId} <span class="text-slate-400">×${r.quantity}</span></td>
+                        <td class="py-3 px-3 text-slate-600 dark:text-slate-400">${r.returnDate}</td>
+                        <td class="py-3 px-3">${renderStatusBadge(r.effectiveStatus)}</td>
+                        <td class="py-3 pl-3 text-right font-semibold ${r.computedFine > 0 ? 'text-rose-600' : 'text-slate-500'}">Rs. ${r.computedFine}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Activity Timeline -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Activity Timeline</h3>
+                <p class="text-xs text-slate-500">System audit events</p>
+              </div>
+              <i data-lucide="activity" class="w-4 h-4 text-blue-600"></i>
+            </div>
+            <div class="space-y-4 max-h-72 overflow-y-auto pr-1">
+              ${appState.activityLog.slice(0, 8).map(act => `
+                <div class="flex gap-3 items-start">
+                  <div class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                    act.type === 'approved' ? 'bg-blue-600' :
+                    act.type === 'returned' ? 'bg-emerald-500' :
+                    act.type === 'rejected' || act.type === 'cancelled' ? 'bg-rose-500' : 'bg-amber-500'
+                  }"></div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-medium text-slate-800 dark:text-slate-200 leading-snug">${act.description}</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5 font-mono-code">${act.timestamp}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStatCard(label, value, icon, color) {
+      const palette = {
+        blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400',
+        emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400',
+        indigo: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400',
+        amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950/70 dark:text-amber-400',
+        rose: 'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-400',
+        violet: 'bg-violet-50 text-violet-600 dark:bg-violet-950/70 dark:text-violet-400'
+      };
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs hover:shadow-md transition">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-9 h-9 rounded-xl ${palette[color]} flex items-center justify-center">
+              <i data-lucide="${icon}" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">${value}</p>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">${label}</p>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. EQUIPMENT PAGE
+    // -------------------------------------------------------------------------
+    function renderEquipmentPage() {
+      const categories = ['ALL', ...new Set(appState.equipment.map(e => e.category))];
+      let filtered = appState.equipment.filter(item => {
+        const matchSearch = item.name.toLowerCase().includes(eqFilters.search.toLowerCase()) ||
+                            item.equipmentId.toLowerCase().includes(eqFilters.search.toLowerCase());
+        const matchCat = eqFilters.category === 'ALL' || item.category === eqFilters.category;
+        const matchAvail = !eqFilters.availableOnly || item.availableUnits > 0;
+        return matchSearch && matchCat && matchAvail;
+      });
+
+      if (eqFilters.sortBy === 'name') {
+        filtered.sort((a, b) => a.name.localeCompare(b.name));
+      } else if (eqFilters.sortBy === 'availability') {
+        filtered.sort((a, b) => b.availableUnits - a.availableUnits);
+      }
+
+      const content = document.getElementById('app-content');
+      content.innerHTML = `
+        <!-- Filter & Action Toolbar -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div class="flex flex-col sm:flex-row gap-3 flex-1">
+            <!-- Search -->
+            <div class="relative flex-1 max-w-xs">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" value="${eqFilters.search}" oninput="eqFilters.search=this.value; renderEquipmentPage(); lucide.createIcons();" placeholder="Search equipment..." class="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+
+            <!-- Category -->
+            <select onchange="eqFilters.category=this.value; renderEquipmentPage(); lucide.createIcons();" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none">
+              ${categories.map(c => `<option value="${c}" ${eqFilters.category === c ? 'selected' : ''}>${c === 'ALL' ? 'All Categories' : c}</option>`).join('')}
+            </select>
+
+            <!-- Sort -->
+            <select onchange="eqFilters.sortBy=this.value; renderEquipmentPage(); lucide.createIcons();" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none">
+              <option value="name" ${eqFilters.sortBy === 'name' ? 'selected' : ''}>Sort: Name (A–Z)</option>
+              <option value="availability" ${eqFilters.sortBy === 'availability' ? 'selected' : ''}>Sort: Availability (High–Low)</option>
+            </select>
+
+            <!-- Available Only Toggle -->
+            <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer text-xs font-medium select-none">
+              <input type="checkbox" ${eqFilters.availableOnly ? 'checked' : ''} onchange="eqFilters.availableOnly=this.checked; renderEquipmentPage(); lucide.createIcons();" class="rounded text-blue-600 focus:ring-blue-500" />
+              <span>Available Only</span>
+            </label>
+          </div>
+
+          <!-- Staff Add Equipment Button -->
+          <button onclick="openEquipmentModal()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> Add Equipment (Staff)
+          </button>
+        </div>
+
+        <!-- Equipment Grid -->
+        ${filtered.length ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            ${filtered.map(item => {
+              const outOfStock = item.availableUnits <= 0;
+              const lowStock = !outOfStock && (item.availableUnits <= 3 || (item.availableUnits / item.totalUnits) <= 0.25);
+              const utilPct = Math.round(((item.totalUnits - item.availableUnits) / Math.max(item.totalUnits, 1)) * 100);
+
+              const badge = outOfStock
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400">Out of Stock</span>`
+                : lowStock
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400">Low Stock</span>`
+                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">Available</span>`;
+
+              return `
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-start justify-between gap-2 mb-3">
+                      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-blue-950 dark:to-indigo-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                        <i data-lucide="${item.icon || 'cpu'}" class="w-5 h-5"></i>
+                      </div>
+                      ${badge}
+                    </div>
+
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="text-[11px] font-mono-code font-semibold text-slate-400">${item.equipmentId}</span>
+                      <span class="text-slate-300 dark:text-slate-700">•</span>
+                      <span class="text-[11px] font-medium text-blue-600 dark:text-blue-400">${item.category}</span>
+                    </div>
+
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white">${item.name}</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">${item.description}</p>
+                  </div>
+
+                  <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <!-- Smart Availability Indicator -->
+                    <div>
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-500">Available: <strong class="text-slate-900 dark:text-white">${item.availableUnits}</strong> / ${item.totalUnits}</span>
+                        <span class="text-[11px] text-slate-400">${utilPct}% in use</span>
+                      </div>
+                      <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div class="h-full ${outOfStock ? 'bg-rose-500' : lowStock ? 'bg-amber-500' : 'bg-emerald-500'} rounded-full" style="width: ${Math.round((item.availableUnits / Math.max(item.totalUnits, 1)) * 100)}%"></div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <button
+                        ${outOfStock ? 'disabled' : `onclick="openBorrowModal('${item.equipmentId}')"`}
+                        class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                          outOfStock
+                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                            : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+                        }">
+                        <i data-lucide="${outOfStock ? 'ban' : 'hand-helping'}" class="w-3.5 h-3.5"></i>
+                        ${outOfStock ? 'Out of Stock' : 'Request'}
+                      </button>
+                      <button onclick="openEquipmentModal('${item.equipmentId}')" title="Edit Inventory (Staff)" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No equipment matches your filters.</p>
+            <button onclick="eqFilters={search:'',category:'ALL',availableOnly:false,sortBy:'name'}; renderEquipmentPage(); lucide.createIcons();" class="mt-3 text-xs font-semibold text-blue-600 hover:underline">Clear all filters</button>
+          </div>
+        `}
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. MY REQUESTS PAGE (STUDENT TRACKING)
+    // -------------------------------------------------------------------------
+    function renderMyRequestsPage() {
+      const allReqs = getAllComputedRequests();
+      let filtered = allReqs.filter(r => {
+        const matchSearch = r.requestId.toLowerCase().includes(reqFilters.search.toLowerCase()) ||
+                            r.studentName.toLowerCase().includes(reqFilters.search.toLowerCase()) ||
+                            r.rollNumber.toLowerCase().includes(reqFilters.search.toLowerCase());
+        const matchStatus = reqFilters.status === 'ALL' || r.effectiveStatus === reqFilters.status;
+        const matchEq = reqFilters.equipment === 'ALL' || r.equipmentId === reqFilters.equipment;
+        return matchSearch && matchStatus && matchEq;
+      });
+
+      if (reqFilters.sort === 'oldest') {
+        filtered = [...filtered].reverse();
+      }
+
+      const content = document.getElementById('app-content');
+      content.innerHTML = `
+        <!-- Top Controls -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs flex flex-col lg:flex-row gap-3 justify-between">
+          <div class="flex flex-col sm:flex-row gap-3 flex-1">
+            <div class="relative flex-1 max-w-xs">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" value="${reqFilters.search}" oninput="reqFilters.search=this.value; renderMyRequestsPage(); lucide.createIcons();" placeholder="Search ID, name, or roll no..." class="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none" />
+            </div>
+
+            <select onchange="reqFilters.status=this.value; renderMyRequestsPage(); lucide.createIcons();" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none">
+              ${['ALL', 'Pending', 'Approved', 'Overdue', 'Returned', 'Rejected', 'Cancelled'].map(st =>
+                `<option value="${st}" ${reqFilters.status === st ? 'selected' : ''}>${st === 'ALL' ? 'All Statuses' : st}</option>`
+              ).join('')}
+            </select>
+
+            <select onchange="reqFilters.equipment=this.value; renderMyRequestsPage(); lucide.createIcons();" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none">
+              <option value="ALL">All Equipment</option>
+              ${appState.equipment.map(e => `<option value="${e.equipmentId}" ${reqFilters.equipment === e.equipmentId ? 'selected' : ''}>${e.name}</option>`).join('')}
+            </select>
+
+            <select onchange="reqFilters.sort=this.value; renderMyRequestsPage(); lucide.createIcons();" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none">
+              <option value="newest" ${reqFilters.sort === 'newest' ? 'selected' : ''}>Sort: Newest First</option>
+              <option value="oldest" ${reqFilters.sort === 'oldest' ? 'selected' : ''}>Sort: Oldest First</option>
+            </select>
+          </div>
+
+          <button onclick="openBorrowModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> New Borrow Request
+          </button>
+        </div>
+
+        <!-- Requests Table -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase text-slate-500">
+                  <th class="py-3.5 px-4">Request ID</th>
+                  <th class="py-3.5 px-4">Student & Roll No</th>
+                  <th class="py-3.5 px-4">Equipment</th>
+                  <th class="py-3.5 px-4">Borrow → Return</th>
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-4">Fine (Rs. 10/day)</th>
+                  <th class="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                ${filtered.length ? filtered.map(r => {
+                  const eqItem = appState.equipment.find(e => e.equipmentId === r.equipmentId);
+                  const canCancel = r.effectiveStatus === 'Pending';
+                  return `
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <td class="py-3.5 px-4 font-mono-code font-bold text-slate-900 dark:text-white">${r.requestId}</td>
+                      <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-900 dark:text-white">${r.studentName}</div>
+                        <div class="text-[11px] font-mono-code text-slate-400">${r.rollNumber}</div>
+                      </td>
+                      <td class="py-3.5 px-4">
+                        <span class="font-semibold text-slate-800 dark:text-slate-200">${eqItem ? eqItem.name : r.equipmentId}</span>
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">×${r.quantity}</span>
+                      </td>
+                      <td class="py-3.5 px-4 font-mono-code text-[11px]">
+                        <div>${r.borrowDate}</div>
+                        <div class="text-slate-400">to ${r.returnDate}</div>
+                      </td>
+                      <td class="py-3.5 px-4">
+                        ${renderStatusBadge(r.effectiveStatus)}
+                        ${r.lateDays > 0 && r.effectiveStatus === 'Overdue' ? `<div class="text-[10px] font-semibold text-rose-600 mt-1">${r.lateDays} day(s) late</div>` : ''}
+                      </td>
+                      <td class="py-3.5 px-4 font-bold ${r.computedFine > 0 ? 'text-rose-600' : 'text-slate-500'}">
+                        Rs. ${r.computedFine}
+                        ${r.effectiveStatus === 'Returned' && r.computedFine > 0 ? `<span class="block text-[10px] font-normal text-slate-400">Frozen on return</span>` : ''}
+                      </td>
+                      <td class="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                        <button onclick="openDetailsModal('${r.requestId}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">Details</button>
+                        ${canCancel ? `
+                          <button onclick="cancelStudentRequest('${r.requestId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-semibold">Cancel</button>
+                        ` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr><td colspan="7" class="py-10 text-center text-slate-400">No borrowing requests found.</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. LAB DESK PAGE (STAFF MANAGEMENT)
+    // -------------------------------------------------------------------------
+    function renderLabDeskPage() {
+      const allReqs = getAllComputedRequests();
+      const tabs = ['Pending', 'Approved', 'Overdue', 'Returned'];
+      const tabCounts = {
+        Pending: allReqs.filter(r => r.effectiveStatus === 'Pending').length,
+        Approved: allReqs.filter(r => r.effectiveStatus === 'Approved').length,
+        Overdue: allReqs.filter(r => r.effectiveStatus === 'Overdue').length,
+        Returned: allReqs.filter(r => r.effectiveStatus === 'Returned').length
+      };
+
+      const filtered = allReqs.filter(r => r.effectiveStatus === labDeskTab);
+      const totalFinesCollected = allReqs
+        .filter(r => r.effectiveStatus === 'Returned')
+        .reduce((s, r) => s + r.computedFine, 0);
+      const activePendingFines = allReqs
+        .filter(r => r.effectiveStatus === 'Overdue')
+        .reduce((s, r) => s + r.computedFine, 0);
+
+      const content = document.getElementById('app-content');
+      content.innerHTML = `
+        <!-- Staff Evaluation Notice + CSV Export -->
+        <div class="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <i data-lucide="shield-alert" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-200">Lab Desk — Staff Evaluation & Inventory Control</h3>
+              <p class="text-xs text-amber-800/80 dark:text-amber-300/80 mt-0.5">
+                Active Overdue Fines: <strong>Rs. ${activePendingFines}</strong> • Collected on Return: <strong>Rs. ${totalFinesCollected}</strong>
+              </p>
+            </div>
+          </div>
+          <button onclick="exportHistoryCSV()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-semibold flex items-center gap-2 shrink-0 transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Export History CSV
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          ${tabs.map(t => {
+            const active = labDeskTab === t;
+            return `
+              <button onclick="labDeskTab='${t}'; renderLabDeskPage(); lucide.createIcons();" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition ${
+                active
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'
+              }">
+                <span>${t}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}">${tabCounts[t]}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Staff Action Table -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase text-slate-500">
+                  <th class="py-3.5 px-4">Request ID</th>
+                  <th class="py-3.5 px-4">Student</th>
+                  <th class="py-3.5 px-4">Equipment & Stock</th>
+                  <th class="py-3.5 px-4">Dates</th>
+                  <th class="py-3.5 px-4">Status & Fine</th>
+                  <th class="py-3.5 px-4 text-right">Staff Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                ${filtered.length ? filtered.map(r => {
+                  const eqItem = appState.equipment.find(e => e.equipmentId === r.equipmentId);
+                  const stockOk = eqItem && eqItem.availableUnits >= r.quantity;
+                  return `
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                      <td class="py-3.5 px-4 font-mono-code font-bold">${r.requestId}</td>
+                      <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-900 dark:text-white">${r.studentName}</div>
+                        <div class="text-[11px] font-mono-code text-slate-400">${r.rollNumber}</div>
+                      </td>
+                      <td class="py-3.5 px-4">
+                        <div class="font-semibold">${eqItem ? eqItem.name : r.equipmentId} <span class="text-blue-600 font-bold">×${r.quantity}</span></div>
+                        <div class="text-[11px] text-slate-400">In Stock: ${eqItem ? eqItem.availableUnits : 0} / ${eqItem ? eqItem.totalUnits : 0}</div>
+                      </td>
+                      <td class="py-3.5 px-4 font-mono-code text-[11px]">
+                        <div>Borrow: ${r.borrowDate}</div>
+                        <div>Return: ${r.returnDate}</div>
+                      </td>
+                      <td class="py-3.5 px-4">
+                        ${renderStatusBadge(r.effectiveStatus)}
+                        <div class="mt-1 font-bold ${r.computedFine > 0 ? 'text-rose-600' : 'text-slate-500'}">
+                          Fine: Rs. ${r.computedFine} ${r.lateDays > 0 && r.effectiveStatus === 'Overdue' ? `(${r.lateDays}d late)` : ''}
+                        </div>
+                      </td>
+                      <td class="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                        <button onclick="openDetailsModal('${r.requestId}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">View</button>
+                        ${r.effectiveStatus === 'Pending' ? `
+                          <button onclick="approveRequest('${r.requestId}')" class="px-3 py-1.5 rounded-lg ${stockOk ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-amber-600 text-white'} font-semibold">Approve</button>
+                          <button onclick="rejectRequest('${r.requestId}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">Reject</button>
+                        ` : ''}
+                        ${(r.effectiveStatus === 'Approved' || r.effectiveStatus === 'Overdue') ? `
+                          <button onclick="returnRequest('${r.requestId}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Mark Returned</button>
+                        ` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr><td colspan="6" class="py-10 text-center text-slate-400">No ${labDeskTab.toLowerCase()} requests right now.</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStatusBadge(status) {
+      const styles = {
+        Pending: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+        Approved: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+        Overdue: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
+        Returned: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+        Rejected: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        Cancelled: 'bg-slate-100 text-slate-500 dark:bg-slate-800/70 dark:text-slate-400'
+      };
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${styles[status] || styles.Pending}">${status}</span>`;
+    }
+
+    // =========================================================================
+    // BORROW REQUEST FORM & ALL 12 MANDATORY VALIDATIONS
+    // =========================================================================
+    function openBorrowModal(preselectEquipmentId = null) {
+      const select = document.getElementById('req-equipment-id');
+      select.innerHTML = appState.equipment.map(item => `
+        <option value="${item.equipmentId}" ${item.availableUnits <= 0 ? 'disabled' : ''} ${preselectEquipmentId === item.equipmentId ? 'selected' : ''}>
+          ${item.name} (${item.availableUnits} available)${item.availableUnits <= 0 ? ' — OUT OF STOCK' : ''}
+        </option>
+      `).join('');
+
+      if (!preselectEquipmentId) {
+        const firstAvailable = appState.equipment.find(e => e.availableUnits > 0);
+        if (firstAvailable) select.value = firstAvailable.equipmentId;
+      }
+
+      const today = appState.evaluationDate;
+      const borrowInput = document.getElementById('req-borrow-date');
+      const returnInput = document.getElementById('req-return-date');
+      borrowInput.value = today;
+      borrowInput.min = today;
+      returnInput.value = addDays(today, 3);
+      returnInput.min = today;
+      returnInput.max = addDays(today, 7);
+
+      document.getElementById('req-quantity').value = 1;
+      document.getElementById('borrow-error-box').classList.add('hidden');
+      updateBorrowModalStockHint();
+
+      const modal = document.getElementById('borrow-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeBorrowModal() {
+      const modal = document.getElementById('borrow-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateBorrowModalStockHint() {
+      const eqId = document.getElementById('req-equipment-id').value;
+      const item = appState.equipment.find(e => e.equipmentId === eqId);
+      const hint = document.getElementById('borrow-stock-hint');
+      if (item) {
+        hint.innerHTML = `Selected: <strong>${item.name}</strong> • Available Stock: <strong>${item.availableUnits} / ${item.totalUnits}</strong> units (Max 2 units per request).`;
+      }
+    }
+
+    function syncReturnDateBounds() {
+      const borrowVal = document.getElementById('req-borrow-date').value;
+      if (!borrowVal) return;
+      const returnInput = document.getElementById('req-return-date');
+      returnInput.min = borrowVal;
+      returnInput.max = addDays(borrowVal, 7);
+      if (returnInput.value < borrowVal || returnInput.value > addDays(borrowVal, 7)) {
+        returnInput.value = addDays(borrowVal, 2);
+      }
+    }
+
+    function showBorrowError(msg) {
+      const box = document.getElementById('borrow-error-box');
+      document.getElementById('borrow-error-text').textContent = msg;
+      box.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function handleBorrowSubmit(e) {
+      e.preventDefault();
+      const studentName = document.getElementById('req-student-name').value.trim();
+      const rollNumber = document.getElementById('req-roll-number').value.trim().toUpperCase();
+      const equipmentId = document.getElementById('req-equipment-id').value;
+      const quantity = parseInt(document.getElementById('req-quantity').value, 10);
+      const borrowDate = document.getElementById('req-borrow-date').value;
+      const returnDate = document.getElementById('req-return-date').value;
+      const today = appState.evaluationDate;
+
+      // Validation 1: No empty fields
+      if (!studentName || !rollNumber || !equipmentId || !borrowDate || !returnDate || isNaN(quantity)) {
+        return showBorrowError('All fields are mandatory and cannot be empty.');
+      }
+
+      // Validation 2: Valid roll number format
+      if (!/^[A-Z0-9-]{4,15}$/.test(rollNumber)) {
+        return showBorrowError('Roll number must be 4–15 alphanumeric characters (e.g., 23BCE1042).');
+      }
+
+      // Validation 3 & 4: Quantity between 1 and 2
+      if (quantity < 1 || quantity > 2) {
+        return showBorrowError('Quantity must be at least 1 and at most 2 units per request.');
+      }
+
+      // Validation 5 & 12: Equipment exists, not out of stock, and quantity <= availableUnits
+      const eqItem = appState.equipment.find(item => item.equipmentId === equipmentId);
+      if (!eqItem) {
+        return showBorrowError('Selected equipment does not exist.');
+      }
+      if (eqItem.availableUnits <= 0) {
+        return showBorrowError(`${eqItem.name} is currently Out of Stock and cannot be requested.`);
+      }
+      if (quantity > eqItem.availableUnits) {
+        return showBorrowError(`Only ${eqItem.availableUnits} unit(s) of ${eqItem.name} are available.`);
+      }
+
+      // Validation 6: Borrow date cannot be in the past
+      if (diffDays(today, borrowDate) < 0) {
+        return showBorrowError(`Borrow date (${borrowDate}) cannot be earlier than Today's Date (${today}).`);
+      }
+
+      // Validation 7: Return date must be on or after borrow date
+      const duration = diffDays(borrowDate, returnDate);
+      if (duration < 0) {
+        return showBorrowError('Return date must be on or after the borrow date.');
+      }
+
+      // Validation 8: Return date must be within 7 days after borrow date
+      if (duration > 7) {
+        return showBorrowError('Return date must be within 7 days of the borrow date.');
+      }
+
+      // Validation 9, 10, 11: Student active requests check (Pending & Approved/Overdue)
+      const computed = getAllComputedRequests();
+      const studentActive = computed.filter(
+        r => r.rollNumber === rollNumber && (r.effectiveStatus === 'Pending' || r.effectiveStatus === 'Approved' || r.effectiveStatus === 'Overdue')
+      );
+
+      if (studentActive.length >= 3) {
+        return showBorrowError(`Roll Number ${rollNumber} already has 3 active requests (maximum allowed).`);
+      }
+
+      if (studentActive.some(r => r.equipmentId === equipmentId)) {
+        return showBorrowError(`Roll Number ${rollNumber} already has an active request for ${eqItem.name}.`);
+      }
+
+      // Generate Unique Request ID
+      const nextNum = 1001 + appState.requests.length + Math.floor(Math.random() * 90);
+      const newReq = {
+        requestId: `REQ-${nextNum}`,
+        studentName,
+        rollNumber,
+        equipmentId,
+        quantity,
+        borrowDate,
+        returnDate,
+        status: 'Pending',
+        fineAmount: 0,
+        returnedAt: null,
+        createdAt: new Date().toISOString()
+      };
+
+      appState.requests.unshift(newReq);
+      logActivity('submitted', newReq.requestId, `Submitted request for ${quantity}x ${eqItem.name} by ${studentName} (${rollNumber})`);
+      pushNotification('Request Submitted', `${newReq.requestId} for ${eqItem.name} is now Pending approval.`);
+      saveState();
+
+      closeBorrowModal();
+      showToast(`Request ${newReq.requestId} submitted successfully!`, 'success');
+      renderCurrentPage();
+    }
+
+    // =========================================================================
+    // STUDENT CANCEL & LAB DESK STAFF ACTIONS
+    // =========================================================================
+    function cancelStudentRequest(requestId) {
+      const req = appState.requests.find(r => r.requestId === requestId);
+      if (!req) return;
+      const computed = getComputedRequest(req);
+
+      if (computed.effectiveStatus !== 'Pending') {
+        showToast('Only Pending requests can be cancelled.', 'error');
+        return;
+      }
+
+      req.status = 'Cancelled';
+      logActivity('cancelled', req.requestId, `Student cancelled request ${req.requestId}`);
+      saveState();
+      showToast(`Request ${requestId} cancelled.`, 'info');
+      renderCurrentPage();
+    }
+
+    function approveRequest(requestId) {
+      const req = appState.requests.find(r => r.requestId === requestId);
+      if (!req || req.status !== 'Pending') {
+        showToast('Only Pending requests can be approved.', 'error');
+        return;
+      }
+
+      const eqItem = appState.equipment.find(e => e.equipmentId === req.equipmentId);
+      if (!eqItem || eqItem.availableUnits < req.quantity) {
+        showToast(`Cannot approve: Insufficient stock for ${eqItem ? eqItem.name : req.equipmentId}.`, 'error');
+        return;
+      }
+
+      // Atomic stock decrement & status transition
+      eqItem.availableUnits -= req.quantity;
+      req.status = 'Approved';
+
+      logActivity('approved', req.requestId, `Approved ${req.quantity}x ${eqItem.name} for ${req.studentName}`);
+      pushNotification('Request Approved', `${req.requestId} (${eqItem.name}) has been approved.`);
+      saveState();
+      showToast(`Request ${requestId} approved and stock updated!`, 'success');
+      renderCurrentPage();
+    }
+
+    function rejectRequest(requestId) {
+      const req = appState.requests.find(r => r.requestId === requestId);
+      if (!req || req.status !== 'Pending') {
+        showToast('Only Pending requests can be rejected.', 'error');
+        return;
+      }
+
+      req.status = 'Rejected';
+      logActivity('rejected', req.requestId, `Rejected request ${req.requestId} (${req.studentName})`);
+      pushNotification('Request Rejected', `${req.requestId} was rejected by Lab Staff.`);
+      saveState();
+      showToast(`Request ${requestId} rejected.`, 'info');
+      renderCurrentPage();
+    }
+
+    function returnRequest(requestId) {
+      const req = appState.requests.find(r => r.requestId === requestId);
+      if (!req) return;
+      const computed = getComputedRequest(req);
+
+      if (computed.effectiveStatus !== 'Approved' && computed.effectiveStatus !== 'Overdue') {
+        showToast('Only Approved or Overdue items can be returned (prevents duplicate returns).', 'error');
+        return;
+      }
+
+      const eqItem = appState.equipment.find(e => e.equipmentId === req.equipmentId);
+      if (eqItem) {
+        eqItem.availableUnits = Math.min(eqItem.totalUnits, eqItem.availableUnits + req.quantity);
+      }
+
+      // Freeze final fine amount permanently upon return
+      req.fineAmount = computed.computedFine;
+      req.status = 'Returned';
+      req.returnedAt = appState.evaluationDate;
+
+      logActivity('returned', req.requestId, `Returned ${req.quantity}x ${eqItem ? eqItem.name : req.equipmentId} (Final Fine: Rs. ${req.fineAmount})`);
+      pushNotification('Equipment Returned', `${req.requestId} returned. Final fine recorded: Rs. ${req.fineAmount}.`);
+      saveState();
+      showToast(`Marked ${requestId} as Returned. Stock restored & fine frozen at Rs. ${req.fineAmount}.`, 'success');
+      renderCurrentPage();
+    }
+
+    // =========================================================================
+    // STAFF ADD / EDIT EQUIPMENT MODAL
+    // =========================================================================
+    function openEquipmentModal(editId = null) {
+      const title = document.getElementById('eq-modal-title');
+      const errBox = document.getElementById('eq-error-box');
+      errBox.classList.add('hidden');
+
+      if (editId) {
+        const item = appState.equipment.find(e => e.equipmentId === editId);
+        if (!item) return;
+        title.textContent = `Edit Equipment (${item.equipmentId})`;
+        document.getElementById('eq-edit-id').value = item.equipmentId;
+        document.getElementById('eq-name').value = item.name;
+        document.getElementById('eq-category').value = item.category;
+        document.getElementById('eq-desc').value = item.description;
+        document.getElementById('eq-total').value = item.totalUnits;
+        document.getElementById('eq-available').value = item.availableUnits;
+      } else {
+        title.textContent = 'Add New Equipment';
+        document.getElementById('eq-edit-id').value = '';
+        document.getElementById('eq-name').value = '';
+        document.getElementById('eq-category').value = 'Microcontrollers';
+        document.getElementById('eq-desc').value = '';
+        document.getElementById('eq-total').value = 10;
+        document.getElementById('eq-available').value = 10;
+      }
+
+      const modal = document.getElementById('equipment-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEquipmentModal() {
+      const modal = document.getElementById('equipment-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleEquipmentSave(e) {
+      e.preventDefault();
+      const editId = document.getElementById('eq-edit-id').value;
+      const name = document.getElementById('eq-name').value.trim();
+      const category = document.getElementById('eq-category').value;
+      const description = document.getElementById('eq-desc').value.trim();
+      const totalUnits = parseInt(document.getElementById('eq-total').value, 10);
+      const availableUnits = parseInt(document.getElementById('eq-available').value, 10);
+      const errBox = document.getElementById('eq-error-box');
+
+      if (!name || !description || isNaN(totalUnits) || isNaN(availableUnits)) {
+        errBox.textContent = 'All equipment fields are required.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (totalUnits < 1 || availableUnits < 0 || availableUnits > totalUnits) {
+        errBox.textContent = 'Invalid stock: Available units must be between 0 and Total units.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (editId) {
+        const item = appState.equipment.find(x => x.equipmentId === editId);
+        if (item) {
+          item.name = name;
+          item.category = category;
+          item.description = description;
+          item.totalUnits = totalUnits;
+          item.availableUnits = availableUnits;
+          showToast(`Updated ${item.name} inventory.`, 'success');
+        }
+      } else {
+        const newId = `EQ-${String(appState.equipment.length + 1).padStart(3, '0')}`;
+        appState.equipment.push({
+          equipmentId: newId,
+          name,
+          category,
+          description,
+          totalUnits,
+          availableUnits,
+          icon: 'cpu'
+        });
+        showToast(`Added ${name} (${newId}) to catalog.`, 'success');
+      }
+
+      saveState();
+      closeEquipmentModal();
+      renderCurrentPage();
+    }
+
+    // =========================================================================
+    // DETAILS MODAL & CSV EXPORT
+    // =========================================================================
+    function openDetailsModal(requestId) {
+      const raw = appState.requests.find(r => r.requestId === requestId);
+      if (!raw) return;
+      const r = getComputedRequest(raw);
+      const eqItem = appState.equipment.find(e => e.equipmentId === r.equipmentId);
+
+      document.getElementById('details-modal-body').innerHTML = `
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <span class="font-mono-code font-bold text-base">${r.requestId}</span>
+          ${renderStatusBadge(r.effectiveStatus)}
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div><span class="text-slate-400 block">Student Name</span><strong class="text-slate-900 dark:text-white">${r.studentName}</strong></div>
+          <div><span class="text-slate-400 block">Roll Number</span><strong class="font-mono-code">${r.rollNumber}</strong></div>
+          <div><span class="text-slate-400 block">Equipment</span><strong>${eqItem ? eqItem.name : r.equipmentId}</strong></div>
+          <div><span class="text-slate-400 block">Quantity</span><strong>${r.quantity} unit(s)</strong></div>
+          <div><span class="text-slate-400 block">Borrow Date</span><strong class="font-mono-code">${r.borrowDate}</strong></div>
+          <div><span class="text-slate-400 block">Expected Return</span><strong class="font-mono-code">${r.returnDate}</strong></div>
+          <div><span class="text-slate-400 block">Late Days</span><strong class="${r.lateDays > 0 ? 'text-rose-600' : ''}">${r.lateDays} day(s)</strong></div>
+          <div><span class="text-slate-400 block">Calculated Fine</span><strong class="${r.computedFine > 0 ? 'text-rose-600' : ''}">Rs. ${r.computedFine}</strong></div>
+        </div>
+        ${r.returnedAt ? `<p class="text-xs text-emerald-600 font-medium pt-2">Returned on ${r.returnedAt} (Final fine frozen at Rs. ${r.fineAmount})</p>` : ''}
+      `;
+
+      const modal = document.getElementById('details-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDetailsModal() {
+      const modal = document.getElementById('details-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function exportHistoryCSV() {
+      const rows = getAllComputedRequests();
+      const headers = ['Request ID', 'Student Name', 'Roll Number', 'Equipment ID', 'Equipment Name', 'Quantity', 'Borrow Date', 'Return Date', 'Status', 'Late Days', 'Fine (Rs)'];
+      const csvLines = [headers.join(',')];
+
+      rows.forEach(r => {
+        const eqItem = appState.equipment.find(e => e.equipmentId === r.equipmentId);
+        const line = [
+          r.requestId,
+          `"${r.studentName.replace(/"/g, '""')}"`,
+          r.rollNumber,
+          r.equipmentId,
+          `"${(eqItem ? eqItem.name : r.equipmentId).replace(/"/g, '""')}"`,
+          r.quantity,
+          r.borrowDate,
+          r.returnDate,
+          r.effectiveStatus,
+          r.lateDays,
+          r.computedFine
+        ];
+        csvLines.push(line.join(','));
+      });
+
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `labkit_borrowing_history_${appState.evaluationDate}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Borrowing history exported as CSV.', 'success');
+    }
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', (e) => {
+      const dd = document.getElementById('notif-dropdown');
+      if (dd && !dd.classList.contains('hidden') && !e.target.closest('#notif-dropdown') && !e.target.closest('[onclick="toggleNotifications()"]')) {
+        dd.classList.add('hidden');
+      }
+    });
+
+    // =========================================================================
+    // BOOTSTRAP APPLICATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('eval-date-input').value = appState.evaluationDate;
+      applyTheme();
+      updateBadges();
+      renderNotifications();
+      navigate('dashboard');
+    });
+  </script>
+</body>
+</html>
